@@ -47,7 +47,9 @@ endif()
 
 # Has to be set before `project` as per documentation
 # https://cmake.org/cmake/help/latest/variable/CMAKE_OSX_SYSROOT.html
-set(CMAKE_OSX_SYSROOT ${HERMES_APPLE_TARGET_PLATFORM})
+if(HERMES_APPLE_TARGET_PLATFORM)
+  set(CMAKE_OSX_SYSROOT ${HERMES_APPLE_TARGET_PLATFORM})
+endif()
 
 if(HERMES_APPLE_TARGET_PLATFORM MATCHES "catalyst")
   set(CMAKE_OSX_SYSROOT "macosx")
