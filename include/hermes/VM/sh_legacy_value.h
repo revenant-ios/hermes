@@ -122,7 +122,7 @@ extern "C" {
 /// Updated: Feb 21, 2025
 #define HERMESVALUE_VERSION 2
 
-struct HermesValueBase {
+struct __attribute__((aligned(8))) HermesValueBase {
   union {
     // 64 raw bits stored and reinterpreted as necessary.
     uint64_t raw;
