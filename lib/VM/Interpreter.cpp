@@ -2342,11 +2342,11 @@ tailCall:
       }
 
       CASE(ToInt32) {
-        int32_t argInt;
-        if (LLVM_LIKELY(
-                _sh_ljs_tryfast_truncate_to_int32(O2REG(ToInt32), &argInt))) {
+        double truncated;
+        if (LLVM_LIKELY(_sh_ljs_tryfast_truncate_to_int32_at(
+                &O2REG(ToInt32), &truncated))) {
           /* Fast-path. */
-          O1REG(ToInt32) = HermesValue::encodeTrustedNumberValue(argInt);
+          O1REG(ToInt32) = HermesValue::encodeTrustedNumberValue(truncated);
         } else {
           CAPTURE_IP(res = toInt32_RJS(runtime, Handle<>(&O2REG(ToInt32))));
           if (LLVM_UNLIKELY(res == ExecutionStatus::EXCEPTION))

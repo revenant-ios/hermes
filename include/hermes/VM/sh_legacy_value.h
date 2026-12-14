@@ -340,6 +340,18 @@ static inline bool _sh_ljs_tryfast_truncate_to_int32(
   return true;
 #endif
 
+#if defined(__GNUC__) && defined(__ARM_ARCH_7A__) && defined(__VFP_FP__)
+  // The high word decides the range without a floating-point compare: |v| is
+  // below 2^31 exactly when its masked high word is below 0x41e00000. NaN and
+  // infinity are above it, and every tagged value has a high word from
+  // 0xf9000000 up, which is above it once the sign is cleared. Inside the range
+  // vcvt truncates toward zero, which is ToInt32 for integers and fractions
+  // alike, so no round trip is needed.
+  if ((((uint32_t)(v.raw >> 32)) & 0x7fffffffu) >= 0x41e00000u)
+    return false;
+  *res = _sh_tryfast_f64_to_i32_cvt(v.f64);
+  return true;
+#else
   // Since we use NaN-boxing for non-number values, we know that any
   // non-number values will fail the attempted conversion to int32. So we can
   // simply attempt the conversion without checking for numbers.
@@ -351,6 +363,34 @@ static inline bool _sh_ljs_tryfast_truncate_to_int32(
     *res = _sh_tryfast_f64_to_i32_cvt(v.f64);
     return (double)*res == v.f64;
   }
+#endif
+}
+
+/// Like _sh_ljs_tryfast_truncate_to_int32, but reads the value from memory and
+/// stores the truncated number as a double, so that on armv7 the value never
+/// passes through the core registers.
+static inline bool _sh_ljs_tryfast_truncate_to_int32_at(
+    const void *value,
+    double *res) {
+#if defined(__GNUC__) && defined(__ARM_ARCH_7A__) && defined(__VFP_FP__) && \
+    !defined(__ARM_FEATURE_JCVT)
+  const uint32_t *words = (const uint32_t *)value;
+  if ((words[1] & 0x7fffffffu) >= 0x41e00000u)
+    return false;
+  float temp;
+  double truncated;
+  asm("vcvt.s32.f64 %0, %P1" : "=t"(temp) : "w"(*(const double *)value));
+  asm("vcvt.f64.s32 %P0, %1" : "=w"(truncated) : "t"(temp));
+  *res = truncated;
+  return true;
+#else
+  SHLegacyValue v = *(const SHLegacyValue *)value;
+  int32_t truncated;
+  if (!_sh_ljs_tryfast_truncate_to_int32(v, &truncated))
+    return false;
+  *res = (double)truncated;
+  return true;
+#endif
 }
 
 /// Test whether the given HermesValues are both non-NaN number values.
